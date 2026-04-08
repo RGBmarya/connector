@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Contact {
+  id               String   @id @default(cuid())
+  name             String
+  email            String?
+  phone            String?
+  company          String?
+  role             String?
+  location         String?
+  category         String   @default("unknown") // professional, personal, unknown
+  industry         String?
+  confidence       Float?
+  avatarUrl        String?
+  notes            String?
+  lastContactAt    DateTime?
+  interactionCount Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  sources      ContactSource[]
+  interactions Interaction[]
+  listMembers  ContactListMember[]
+
+  @@index([email])
+  @@index([category])
+  @@index([lastContactAt])
+}
+
+model ContactSource {
+  id               String @id @default(cuid())
+  contactId        String
+  sourceType       String // gmail, imessage, twitter, etc.
+  sourceIdentifier String // email address, phone number, handle
+  metadata         String? // JSON
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceType, sourceIdentifier])
+  @@index([contactId])
+}
+
+model Interaction {
+  id              String   @id @default(cuid())
+  contactId       String
+  sourceType      String   // gmail, imessage, twitter, etc.
+  sourceMessageId String?
+  direction       String   // inbound, outbound
+  subject         String?
+  snippet         String?
+  timestamp       DateTime
+  metadata        String?  // JSON
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceType, sourceMessageId])
+  @@index([contactId])
+  @@index([timestamp])
+}
+
+model ContactList {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  rules       String?  // JSON for auto-lists
+  isAuto      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  members ContactListMember[]
+}
+
+model ContactListMember {
+  contactListId String
+  contactId     String
+
+  contactList ContactList @relation(fields: [contactListId], references: [id], onDelete: Cascade)
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([contactListId, contactId])
+}
+
+model SyncLog {
+  id               String   @id @default(cuid())
+  sourceType       String
+  status           String   @default("running") // running, completed, error
+  startedAt        DateTime @default(now())
+  completedAt      DateTime?
+  contactsFound    Int      @default(0)
+  interactionsFound Int     @default(0)
+  watermark        String?
+  error            String?
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  role      String   // user, assistant
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String // JSON
+}
